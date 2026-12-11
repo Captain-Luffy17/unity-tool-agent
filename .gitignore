@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+
+# 生成的截图与评测输出
+Temp/
+out/
+*.png
+!docs/**/*.png
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store

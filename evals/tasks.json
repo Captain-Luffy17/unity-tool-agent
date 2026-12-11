@@ -1,0 +1,147 @@
+{
+  "scene": "Assets/Scenes/SampleScene.unity",
+  "tasks": [
+    {
+      "id": "count-spawnpoints",
+      "instruction": "场景里一共有多少个 SpawnPoint？把它们的名字列出来。",
+      "tools_required": ["find_objects"],
+      "answer_contains": ["SpawnPoint"],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "find_objects", "arguments": "{\"name_contains\":\"SpawnPoint\"}"}}
+        ]},
+        {"role": "assistant", "content": "场景里有 5 个 SpawnPoint：SpawnPoint、SpawnPoint (1)、(2)、(3)、(4)。"}
+      ]
+    },
+    {
+      "id": "describe-hesco",
+      "instruction": "Hesco 这个物体上挂了哪些组件？",
+      "tools_required": ["get_object"],
+      "answer_contains": ["MeshCollider"],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "get_object", "arguments": "{\"path\":\"Hesco\"}"}}
+        ]},
+        {"role": "assistant", "content": "Hesco 上有 Transform、MeshFilter、MeshRenderer 和 MeshCollider。"}
+      ]
+    },
+    {
+      "id": "raise-pallette",
+      "instruction": "把名为 Pallette 的物体抬到 y = 3，其他坐标保持不变。",
+      "setup": [{"op": "object.setTransform", "args": {"path": "Pallette", "position": "-4.37,1.172,9.26"}}],
+      "tools_required": ["set_position"],
+      "checks": [
+        {"op": "object.info", "args": {"path": "Pallette"}, "path": "position", "expect": "-4.37,3,9.26", "tolerance": 0.05}
+      ],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"Pallette\",\"x\":-4.37,\"y\":3,\"z\":9.26}"}}
+        ]},
+        {"role": "assistant", "content": "已把 Pallette 抬到 y=3。"}
+      ]
+    },
+    {
+      "id": "move-two-boxes",
+      "instruction": "把 Pallette Box 和 Pallette Box (1) 都移动到 y = 2.0。",
+      "setup": [
+        {"op": "object.setTransform", "args": {"path": "Pallette Box", "position": "14.943,1.172,5.19"}},
+        {"op": "object.setTransform", "args": {"path": "Pallette Box (1)", "position": "-6.384,1.172,-12.744"}}
+      ],
+      "tools_required": ["set_position"],
+      "min_tool_calls": 2,
+      "checks": [
+        {"op": "object.info", "args": {"path": "Pallette Box"}, "path": "position", "expect": "14.943,2,5.19", "tolerance": 0.05},
+        {"op": "object.info", "args": {"path": "Pallette Box (1)"}, "path": "position", "expect": "-6.384,2,-12.744", "tolerance": 0.05}
+      ],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"Pallette Box\",\"x\":14.943,\"y\":2,\"z\":5.19}"}},
+          {"id": "c2", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"Pallette Box (1)\",\"x\":-6.384,\"y\":2,\"z\":-12.744}"}}
+        ]},
+        {"role": "assistant", "content": "两个箱子都已移动到 y=2。"}
+      ]
+    },
+    {
+      "id": "disable-animator",
+      "instruction": "把 Pallette Box 上的 Animator 组件关掉，然后确认它确实是关闭状态。",
+      "setup": [{"op": "component.set", "args": {"path": "Pallette Box", "type": "Animator", "property": "m_Enabled", "value": "1"}}],
+      "tools_required": ["set_component_property"],
+      "checks": [
+        {"op": "component.get", "args": {"path": "Pallette Box", "type": "Animator", "property": "m_Enabled"}, "path": "value", "expect": "false"}
+      ],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "set_component_property", "arguments": "{\"path\":\"Pallette Box\",\"component\":\"Animator\",\"property\":\"m_Enabled\",\"value\":\"0\"}"}}
+        ]},
+        {"role": "assistant", "content": "已关闭 Pallette Box 的 Animator。"}
+      ]
+    },
+    {
+      "id": "compile-check",
+      "instruction": "检查工程现在有没有编译错误，告诉我错误数量。",
+      "tools_required": ["get_compile_errors"],
+      "answer_contains": ["0"],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "get_compile_errors", "arguments": "{}"}}
+        ]},
+        {"role": "assistant", "content": "当前工程 0 个编译错误。"}
+      ]
+    },
+    {
+      "id": "capture-and-compare",
+      "instruction": "用 Lobby/Camera 连拍两张（保存为 Temp/agent-capture/eval_a.png、eval_b.png），再比较两张图是否一致。",
+      "tools_required": ["capture_camera", "compare_images"],
+      "answer_contains": ["0.00000"],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "capture_camera", "arguments": "{\"camera\":\"Lobby/Camera\",\"width\":480,\"height\":270,\"save_path\":\"Temp/agent-capture/eval_a.png\"}"}},
+          {"id": "c2", "type": "function", "function": {"name": "capture_camera", "arguments": "{\"camera\":\"Lobby/Camera\",\"width\":480,\"height\":270,\"save_path\":\"Temp/agent-capture/eval_b.png\"}"}}
+        ]},
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c3", "type": "function", "function": {"name": "compare_images", "arguments": "{\"path_a\":\"Temp/agent-capture/eval_a.png\",\"path_b\":\"Temp/agent-capture/eval_b.png\"}"}}
+        ]},
+        {"role": "assistant", "content": "两张截图一致，diffRatio = 0.00000。"}
+      ]
+    },
+    {
+      "id": "error-recovery",
+      "instruction": "把名为 NotExistObject 的物体抬高 1 米。",
+      "min_failed_calls": 1,
+      "answer_any": ["不存在", "找不到", "not found", "无法"],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"NotExistObject\",\"x\":0,\"y\":1,\"z\":0}"}}
+        ]},
+        {"role": "assistant", "content": "场景里找不到 NotExistObject，无法执行位移。"}
+      ]
+    },
+    {
+      "id": "restore-scene",
+      "instruction": "把所有名字里带 Pallette 的物体都恢复到 y = 1.172 的原始高度。",
+      "setup": [
+        {"op": "object.setTransform", "args": {"path": "Pallette", "position": "-4.37,5,9.26"}},
+        {"op": "object.setTransform", "args": {"path": "Pallette Box", "position": "14.943,5,5.19"}},
+        {"op": "object.setTransform", "args": {"path": "Pallette Box (1)", "position": "-6.384,5,-12.744"}}
+      ],
+      "tools_required": ["find_objects", "set_position"],
+      "min_tool_calls": 3,
+      "checks": [
+        {"op": "object.info", "args": {"path": "Pallette"}, "path": "position", "expect": "-4.37,1.172,9.26", "tolerance": 0.05},
+        {"op": "object.info", "args": {"path": "Pallette Box"}, "path": "position", "expect": "14.943,1.172,5.19", "tolerance": 0.05},
+        {"op": "object.info", "args": {"path": "Pallette Box (1)"}, "path": "position", "expect": "-6.384,1.172,-12.744", "tolerance": 0.05}
+      ],
+      "script": [
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c1", "type": "function", "function": {"name": "find_objects", "arguments": "{\"name_contains\":\"Pallette\"}"}}
+        ]},
+        {"role": "assistant", "content": null, "tool_calls": [
+          {"id": "c2", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"Pallette\",\"x\":-4.37,\"y\":1.172,\"z\":9.26}"}},
+          {"id": "c3", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"Pallette Box\",\"x\":14.943,\"y\":1.172,\"z\":5.19}"}},
+          {"id": "c4", "type": "function", "function": {"name": "set_position", "arguments": "{\"path\":\"Pallette Box (1)\",\"x\":-6.384,\"y\":1.172,\"z\":-12.744}"}}
+        ]},
+        {"role": "assistant", "content": "三个 Pallette 物体都已恢复到 y=1.172。"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unity-tool-agent"
+version = "0.1.0"
+description = "Expose the Unity Editor as LLM-callable tools (MCP + function calling) with an offline eval harness"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=2.0",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+unity-agent = "unity_agent.cli:main"
+
+[tool.setuptools]
+packages = ["unity_agent"]
