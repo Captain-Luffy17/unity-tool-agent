@@ -6,6 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  # Windows runner 的 stdout 默认是 cp1252/cp936，脚本里有中文输出会直接抛
+  # UnicodeEncodeError。这里显式统一成 UTF-8（脚本内部也做了兜底）。
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 jobs:
   offline-tests:
     name: offline tests (${{ matrix.os }} / py${{ matrix.python }})
@@ -34,8 +40,6 @@ jobs:
 
       - name: MCP protocol test (stdio handshake + tools/list)
         run: python tests/test_mcp_protocol.py
-        env:
-          PYTHONIOENCODING: utf-8
 
       - name: Byte-compile all modules
         run: python -m compileall -q unity_agent

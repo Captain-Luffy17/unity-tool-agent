@@ -16,6 +16,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# Windows 默认 stdout 编码可能是 cp1252/cp936，中文输出会抛 UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 from unity_agent.agent import run_task  # noqa: E402
 from unity_agent.bridge import UnityBridge  # noqa: E402
 from unity_agent.llm import OpenAICompatClient  # noqa: E402

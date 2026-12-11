@@ -23,6 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # httpx 默认会把每条请求打到 stderr，CI 日志会很吵
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+# Windows 默认 stdout 编码可能是 cp1252/cp936，中文输出会抛 UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 EXPECTED_TOOLS = {
     "unity_ping", "get_scene_tree", "find_objects", "get_object", "set_position",
     "set_component_property", "get_compile_errors", "capture_camera", "compare_images",
