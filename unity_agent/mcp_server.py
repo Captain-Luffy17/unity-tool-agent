@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
 from .bridge import UnityBridge
+
+# 避免 httpx 把每条请求打到 stderr，污染 stdio 与日志
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 server = MCPServer(
     "unity-agent",

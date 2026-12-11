@@ -2,34 +2,56 @@
 
 **把 Unity 编辑器变成 LLM 可以调用的工具集** —— 让模型真的能"动手"改场景，而不是只会说"我已经改好了"。
 
+[![tests](https://github.com/Captain-Luffy17/unity-tool-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/Captain-Luffy17/unity-tool-agent/actions/workflows/tests.yml)
+![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![mcp](https://img.shields.io/badge/MCP-2.x-6E4AFF)
+![unity](https://img.shields.io/badge/Unity-2022.3%20LTS-black?logo=unity)
+
 - **MCP 服务器**：同一批工具可被 Claude Desktop / Cursor / VS Code 直接调用
 - **Agent 循环**：OpenAI 兼容 function calling，支持并行工具调用、错误回灌、步数预算
 - **离线可评测**：9 个任务，跑完**回查 Unity 里的真实状态**判定成败，输出成功率 / 工具准确率 / 平均步数
 
+![demo](docs/demo.png)
+
+> 左边是原始场景；右边是 agent 通过 `find_objects` + 3 次 `set_position` 把三个箱子抬高 3 米（注意影子与地面的间隙）。
+> 这张图由 `scripts/make_demo.py` 自动生成：先截图 → 跑真实任务 → 再截图 → 拼图 → **把场景恢复原状**。
+
 ## 它解决什么问题
 
-LLM 只能输出文本。你说"把 Pallette 抬到 y=3"，它只会回一句"好的，已抬到 y=3"——
+LLM 只能输出文本。你说"把箱子抬高"，它只会回一句"好的，已抬高"——
 **场景里什么都没发生，而且它无法验证自己成功没有。**
 
 这个项目在模型和 Unity 之间加了一层：
 
-```
-用户指令
-   │
-   ▼
-┌─────────┐  tools schema   ┌──────────────┐  POST /command  ┌──────────────────┐
-│   LLM   │ ──────────────▶ │ agent loop   │ ──────────────▶ │ Unity Editor     │
-│         │ ◀────────────── │ + dispatch   │ ◀────────────── │ ToolCommandRouter│
-└─────────┘   tool result   └──────────────┘   JSON(ok/data)  └──────────────────┘
-                                    ▲
-                                    │ 同一批工具也能以 MCP 暴露
-                            ┌───────┴────────┐
-                            │ mcp_server.py  │ ◀── Claude / Cursor / VS Code
-                            └────────────────┘
+```mermaid
+flowchart LR
+    U(["用户指令<br/>『把箱子抬高 3 米』"]) --> L["LLM<br/>(任意 OpenAI 兼容模型)"]
+
+    L -- "tool_call: find_objects" --> A["agent loop<br/>unity_agent/agent.py"]
+    A -- "POST /command" --> B["UnityToolBridge<br/>(C# · 127.0.0.1:7877)"]
+    B -- "主线程队列" --> R["ToolCommandRouter<br/>场景 / 变换 / 组件 / 截图"]
+    R --> S[("Unity 场景")]
+    B -- "ok / data / error" --> A
+    A -- "tool result" --> L
+    L -- "最终回答（基于真实返回值）" --> U
+
+    M["MCP 客户端<br/>Claude / Cursor / VS Code"] -. "同一批工具<br/>MCP 协议" .-> B
 ```
 
 模型每一步都必须"先调工具、再根据返回值说话"，所以：
 **它必须真的去看、真的去改、真的去查编译结果**，不能凭空编造。
+
+### 哪一层是 MCP
+
+| 模块 | 是否属于 MCP | 说明 |
+| --- | --- | --- |
+| `unity/Assets/Editor/*.cs` | ❌ | Unity 侧的"手"，直接执行场景操作 |
+| `unity_agent/agent.py` | ❌ | 用 function calling 直接驱动工具，不依赖 MCP |
+| `unity_agent/mcp_server.py` | ✅ **是 MCP 服务器** | 把同一批工具按 MCP 协议暴露，任何 MCP 客户端都能连 |
+| `evals/` | ❌ | 评测这套工具与 agent 好不好用 |
+
+也就是说：**MCP 是"接口标准"，不是"能力本身"**。项目里 MCP 那层只有约 100 行，
+真正的工作量在桥接（主线程安全 / 看门狗）与评测（回查世界状态）。
 
 ## 一次真实执行（评测任务 `raise-pallette`）
 
@@ -59,7 +81,10 @@ unity-tool-agent/
 │   ├── mcp_server.py           # MCP stdio 服务器
 │   └── cli.py                  # 命令行入口
 ├── evals/                      # 评测集与执行器
-└── tests/                      # 离线冒烟测试
+├── scripts/
+│   └── make_demo.py            # 自动生成 docs/demo.png（截图 → 跑任务 → 再截图 → 拼图 → 还原）
+├── tests/                      # 离线测试（含真实 MCP 协议握手）
+└── .github/workflows/tests.yml # CI：Linux/Windows × py3.10/3.12
 ```
 
 ## 快速开始
@@ -114,7 +139,25 @@ python evals/run_evals.py --json-out out.json  # 导出详细轨迹
 python -m unity_agent.mcp_server
 ```
 
-在 MCP 客户端配置里以 stdio 方式指向该命令即可。
+在 MCP 客户端配置里以 stdio 方式指向该命令即可，例如 VS Code / Claude Desktop：
+
+```json
+{
+  "mcpServers": {
+    "unity-tool-agent": {
+      "command": "python",
+      "args": ["-m", "unity_agent.mcp_server"],
+      "cwd": "D:/path/to/unity-tool-agent"
+    }
+  }
+}
+```
+
+### 6. 重新生成演示图
+
+```bash
+python scripts/make_demo.py     # 需要 Unity 桥接在线 + Pillow
+```
 
 ## 工具清单
 
@@ -154,10 +197,15 @@ success=9/9 (100%)  tool_accuracy=9/9  avg_steps=1.7
 ## 离线测试
 
 ```bash
-python tests/test_smoke.py
+python tests/test_smoke.py          # 工具层兜底 + agent 循环 + function calling 请求构造
+python tests/test_mcp_protocol.py   # 用官方 mcp 客户端做真实 stdio 握手、tools/list、tools/call
 ```
 
-不联网、不需要 API Key，覆盖：未知工具兜底、参数缺失兜底、function calling 请求构造、多轮 tool 消息回灌。
+两条都不联网、不需要 API Key；`test_mcp_protocol.py` 在检测不到 Unity 时会跳过需要场景的用例，
+因此可以直接在 CI 里跑（见 `.github/workflows/tests.yml`，覆盖 Linux/Windows × Python 3.10/3.12）。
+
+`test_mcp_protocol.py` 的意义在于：它用**官方 MCP 客户端**连接本仓库的服务器，
+验证的是协议层（initialize / tools/list / JSON Schema / tools/call），而不是"我自己觉得它像 MCP"。
 
 ## 设计取舍
 
